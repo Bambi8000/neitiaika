@@ -1,0 +1,326 @@
+# NEITI AIKA
+## Project handoff – v0.1
+6.12.2026
+
+### 1. Projektin kuvaus
+
+Neiti Aika on moderni, fyysinen puhuva kello, joka ammentaa inspiraationsa suomalaisesta historiallisesta puhelinverkon aikapalvelusta.
+
+Laitteen ensisijainen käyttöliittymä on fyysinen puhelinluuri, jonka painonappia painamalla käyttäjä kuulee kellonajan.
+
+Projektissa yhdistyvät vanha telekommunikaatiotekniikka, moderni elektroniikka, puhesynteesi, ohjelmistokehitys ja suomalaisen äänihistorian säilyttäminen.
+
+### 2. Olemassa oleva laitteisto
+
+- Raspberry Pi 3
+- Google AIY Voice HAT V1
+- Voice HATiin valmiiksi kytketty kaiutin
+- Vanha Clear-Com-intercomasema
+- Musta intercom-puhelinluuri PTT-painikkeella
+- 15-painikkeinen Elgato Stream Deck
+- Bitfocus Companion
+- Itse rakennettu intercomasema puisilla päädyillä
+- Assmann ZAG 100 -aikapalvelulaite Kokeellisen elektroniikan seuran varastolla
+- Alkuperäinen Assmannin magneettilevy
+
+Assmann ZAG 100 ei tällä hetkellä ole toimintakuntoinen.
+
+### 3. Projektin tavoitteet
+
+- Kellonajan ilmoittaminen puheena fyysisen painikkeen avulla.
+- Toiminta ilman visuaalista kellonäyttöä.
+- Suomenkielinen puhe.
+- Mahdollisuus täysin paikalliseen toimintaan.
+- Tarkka ajan synkronointi NTP:n avulla.
+- Historiallisen Neiti Ajan toimintatavan jäljitteleminen.
+- Integraatio Bitfocus Companioniin.
+- Alkuperäisten äänitallenteiden mahdollinen digitointi ja hyödyntäminen.
+
+### 4. Ensimmäinen prototyyppi – MVP
+
+Ensimmäisessä vaiheessa ei tehdä muutoksia puhelinluuriin tai intercomasemaan.
+
+Käytetään Raspberry Pi 3:a, Voice HATia ja siihen jo kytkettyä kaiutinta.
+
+**Työvaiheet:**
+
+1. Asennetaan Raspberry Pi OS Lite.
+2. Aktivoidaan SSH.
+3. Yhdistetään Raspberry Pi lähiverkkoon.
+4. Muodostetaan SSH-yhteys.
+5. Tarkistetaan käyttöjärjestelmä ja laitteisto.
+6. Selvitetään Voice HATin ajurien yhteensopivuus.
+7. Konfiguroidaan I²S-audio.
+8. Testataan kaiuttimen toiminta.
+9. Tarkistetaan aikavyöhyke ja NTP-synkronointi.
+10. Asennetaan puhesynteesi.
+11. Luodaan ensimmäinen kellonajan puheeksi muuttava Python-ohjelma.
+12. Testataan Voice HATin oma painonappi.
+13. Toteutetaan yksinkertainen HTTP API.
+14. Konfiguroidaan palvelu käynnistymään automaattisesti.
+
+Ensimmäinen onnistumiskriteeri:
+
+Painonappia painamalla Raspberry Pi kertoo oikean kellonajan kaiuttimen kautta suomeksi.
+
+### 5. Puhesynteesi
+
+Tutkittavat vaihtoehdot:
+
+**eSpeak NG**
+- Kevyt ja nopea.
+- Robottimainen, retrohenkinen ääni.
+- Sopii ensimmäiseen tekniseen prototyyppiin.
+
+**Piper TTS**
+- Luonnollisempi puhe.
+- Paikallinen toiminta.
+- Suomenkielinen äänimalli.
+- Suorituskyky Raspberry Pi 3:lla testattava.
+
+**Valmiiksi generoidut äänitiedostot**
+- Kaikki 1 440 mahdollista minuutin tarkkuudella ilmaistavaa kellonaikaa.
+- Erittäin pieni laskentakuorma toiston aikana.
+- Mahdollisuus generoida äänet tehokkaammalla tietokoneella.
+
+**Alkuperäinen Neiti Ajan ääni**
+- Historiallisista tallenteista digitoidut puhefragmentit.
+- Äänitteiden alkuperäisen luonteen säilyttäminen.
+- Käyttöoikeudet selvitettävä.
+
+Äänimoottori suunnitellaan modulaariseksi, jotta eri äänilähteitä voidaan vaihtaa myöhemmin.
+
+### 6. Puhetilat
+
+**On demand**
+
+Kertoo senhetkisen kellonajan.
+
+**Precise time**
+
+Kertoo kellonajan sekunnin tarkkuudella.
+
+**Speaking clock**
+
+Jäljittelee perinteistä Neiti Aika -palvelua:
+
+”Seuraavalla äänimerkillä kello on kaksikymmentäkaksi, kolmekymmentä ja nolla sekuntia.”
+
+Äänimerkki toistetaan tarkasti oikealla hetkellä.
+
+**Continuous mode**
+
+Jatkuva aikapalvelu, jossa aika ilmoitetaan esimerkiksi kymmenen sekunnin välein.
+
+**Date mode**
+
+Kertoo päivämäärän ja viikonpäivän.
+
+**World clock**
+
+Mahdollisuus kuulla kellonaika eri aikavyöhykkeillä.
+
+### 7. Ohjelmistoarkkitehtuuri
+
+Raspberry Pi toimii itsenäisenä Neiti Aika -palvelimena.
+
+Ohjelmiston suunnitellut moduulit:
+
+- Time engine
+- Timezone manager
+- NTP status
+- Speech engine
+- Audio player
+- GPIO controller
+- HTTP API
+- Configuration manager
+- Logging
+
+Suositeltu toteutus:
+
+- Python
+- Flask tai FastAPI
+- ALSA
+- GPIO Zero tai yhteensopiva GPIO-kirjasto
+- systemd
+- JSON-konfiguraatio
+
+Ohjelmiston tulee toimia myös ilman Companionia.
+
+### 8. Alustava REST API
+
+| Endpoint | Toiminto |
+|---|---|
+| /time | Kerro kellonaika |
+| /date | Kerro päivämäärä |
+| /precise | Kerro aika sekunnin tarkkuudella |
+| /signal | Tarkka aikamerkki |
+| /continuous | Käynnistä jatkuva aikapalvelu |
+| /stop | Lopeta toisto |
+| /voice/original | Valitse historiallinen ääni |
+| /voice/tts | Valitse puhesynteesi |
+| /volume | Äänenvoimakkuus |
+| /timezone | Aikavyöhykkeen valinta |
+| /status | Palvelun tila |
+
+API:n lopullinen rakenne määritellään kehityksen aikana.
+
+### 9. Companion-integraatio
+
+Olemassa oleva Stream Deck ja Companion säilytetään.
+
+Neiti Ajalle luodaan oma painikesivu, joka kommunikoi Raspberry Pi:n kanssa HTTP API:n kautta.
+
+Mahdollinen 5 × 3 -painikeasettelu:
+
+| | | | | |
+|---|---|---|---|---|
+| Neiti Aika | Päivämäärä | Sekunnit | Aikamerkki | Jatkuva |
+| Helsinki | Lontoo | Shanghai | Seoul | San Francisco |
+| Original | TTS | Volume − | Volume + | Stop |
+
+Myöhemmin voidaan toteuttaa myös painikkeiden dynaaminen tilapalaute.
+
+### 10. Puhelinluurin reverse engineering
+
+Toteutetaan vasta toimivan prototyypin jälkeen.
+
+Selvitettävät asiat:
+
+- Luurin valmistaja ja malli.
+- Liittimen tyyppi ja pinout.
+- Kuulokekapselin tyyppi ja impedanssi.
+- Mikrofonikapselin tyyppi.
+- PTT-painikkeen kytkentä.
+- Mahdollinen luurin noston tunnistus.
+- Tarvittava audiovaimennus tai erillinen kuulokevahvistin.
+
+Voice HATin vahvistettua kaiutinlähtöä ei kytketä suoraan luuriin ennen mittauksia.
+
+Kaiutinlähdön kumpaakaan napaa ei kytketä maahan.
+
+Kuulokkeen turvallinen äänenvoimakkuus varmistetaan myös laitteistotasolla.
+
+Mikrofoni säilytetään mahdollisia tulevia toimintoja varten.
+
+### 11. Historiallinen Assmann ZAG 100
+
+Kokeellisen elektroniikan seuralla on alkuperäinen Assmann ZAG 100 -aikapalvelulaite sekä sen magneettilevy.
+
+Laite ei ole toimintakuntoinen.
+
+Tavoitteena on tutkia mahdollisuutta pelastaa alkuperäiset äänitallenteet.
+
+Tutkimuskohteet:
+
+- Alkuperäiset huolto-ohjeet ja kytkentäkaaviot.
+- Magneettilevyn rakenne ja kunto.
+- Tallennusraitojen sijainti.
+- Pyörimisnopeus.
+- Alkuperäiset magneettiset lukupäät.
+- Lukupäiden signaalitasot.
+- Tarvittava esivahvistus ja taajuuskorjaus.
+- Mekaniikan kunto.
+- Mahdollinen moderni ohjaus.
+
+Ensisijaisesti pyritään hyödyntämään alkuperäistä lukumekanismia.
+
+Vaihtoehtoisesti voidaan rakentaa erillinen digitointilaitteisto, jossa käytetään tarkasti ohjattua pyöritysmoottoria ja lineaarisesti asemoitavaa lukupäätä.
+
+Alkuperäiseen magneettilevyyn ei tehdä peruuttamattomia muutoksia.
+
+### 12. Äänitallenteiden arkistointi
+
+Mahdollisesti pelastettavat tallenteet:
+
+- Tunnit
+- Minuutit
+- Sekunnit
+- Kiinteät puhefragmentit
+- Aikamerkit
+- Mahdolliset muut alkuperäiset tallenteet
+
+Arkistointiformaatti:
+
+- WAV
+- 24-bit PCM
+- 48 tai 96 kHz
+- Käsittelemättömät master-tallenteet
+- Erilliset käyttöön tarkoitetut käsitellyt versiot
+- Metadata ja raitojen dokumentointi
+
+Alkuperäistä kohinaa ja historiallista äänenlaatua ei poisteta master-tallenteista.
+
+### 13. Historiallisten tallenteiden etsintä
+
+Mahdolliset lähteet:
+
+- Elisan puhelinmuseo
+- Ilmajoen Puhelinmuseo
+- Ylen ääniarkisto
+- Suomalaiset telekommunikaatioarkistot
+- Yle Elävä arkisto
+- Kansainväliset Assmann-laitteiden kokoelmat
+- Clockdoc
+- Museumsstiftung Post und Telekommunikation
+
+Selvitettävä, onko alkuperäisiä suomalaisia Neiti Ajan äänikirjastoja jo digitoitu.
+
+### 14. Projektin pitkän aikavälin versiot
+
+**Neiti Aika Digital**
+
+Raspberry Pi, digitaalinen äänimoottori ja fyysinen käyttöliittymä.
+
+**Neiti Aika Original**
+
+Alkuperäisen Assmann ZAG 100:n mahdollinen kunnostaminen.
+
+**Neiti Aika Hybrid**
+
+Alkuperäinen sähkömekaaninen koneisto modernilla ohjauksella.
+
+**Neiti Aika Archive**
+
+Historiallisten äänitteiden ja teknisen dokumentaation digitaalinen arkisto.
+
+### 15. Suunnitteluperiaatteet
+
+- Fyysinen ja tunnokas käyttöliittymä.
+- Ei erillistä kellonäyttöä.
+- Vanhan ja uuden tekniikan yhdistäminen.
+- Paikallinen toiminta.
+- Modulaarinen ohjelmisto.
+- Avoin ja dokumentoitu API.
+- Historiallisen laitteiston kunnioittaminen.
+- Mahdollisimman vähän peruuttamattomia muutoksia.
+
+### 16. Projektin nykytila
+
+- [x] Projektin nimi valittu.
+- [x] Peruskonsepti määritelty.
+- [x] Raspberry Pi 3 käytettävissä.
+- [x] Voice HAT ja kaiutin käytettävissä.
+- [x] Fyysinen intercomasema rakennettu.
+- [x] Stream Deck ja Companion käytettävissä.
+- [x] Historiallinen Assmann ZAG 100 paikannettu.
+- [ ] Raspberry Pi OS asennettu.
+- [ ] SSH-yhteys muodostettu.
+- [ ] Voice HAT testattu.
+- [ ] Ensimmäinen puhesynteesi testattu.
+- [ ] MVP toteutettu.
+- [ ] REST API toteutettu.
+- [ ] Companion-integraatio toteutettu.
+- [ ] Puhelinluuri tutkittu.
+- [ ] Assmann dokumentoitu.
+- [ ] Historialliset äänitteet digitoitu.
+
+### 17. Seuraava kehityssessio
+
+Käyttäjä valmistelee Raspberry Pi 3:n käyttöjärjestelmän ja verkkoyhteyden.
+
+Kehitystä jatketaan SSH:n kautta.
+
+Voice HATin nykyinen kaiutin jätetään kytketyksi. Puhelinluuria ei vielä kytketä.
+
+Ensimmäinen tavoite on saada Neiti Aika puhumaan.

@@ -1,0 +1,322 @@
+# NEITI AIKA – BBC PIPS
+## Feature handoff v0.1
+7.12.2026
+
+### 1. Konsepti
+
+Neiti Aika -projektiin lisätään BBC:n Greenwich Time Signal -aikamerkkiä jäljittelevä automaattinen tasatuntisignaali.
+
+Aikamerkki toimii itsenäisesti puhuvasta kellosta riippumatta. Tarkoituksena on luoda akustinen kello, joka ilmoittaa ajan kulumisesta kerran tunnissa ilman käyttäjän toimintaa.
+
+### 2. Laitteisto
+
+Olemassa oleva laitteisto:
+
+- Raspberry Pi 3
+- Google AIY Voice HAT V1
+- Voice HATiin kytketty kaiutin
+- Raspberry Pi:n integroitu 3,5 mm:n analoginen audiolähtö
+- Bitfocus Companion
+- Elgato Stream Deck
+
+Audiolähdöt jaetaan kahteen itsenäiseen toimintoon:
+
+| Audiolähtö | Käyttötarkoitus |
+|---|---|
+| Voice HAT / I²S | Neiti Ajan puhe ja myöhemmin puhelinluuri |
+| Raspberry Pi / 3,5 mm | BBC Pips ja muut automaattiset aikamerkit |
+
+Raspberry Pi:n analogiseen audiolähtöön kytketään aktiivikaiutin tai erillinen vahvistin ja passiivikaiutin.
+
+Molempien audiolähtöjen tulee voida toimia samanaikaisesti.
+
+### 3. BBC Pips – signaalin määrittely
+
+Signaali koostuu kuudesta siniaaltoäänestä.
+
+- Taajuus: 1000 Hz
+- Lyhyiden äänimerkkien määrä: 5
+- Lyhyen äänimerkin kesto: 100 ms
+- Pitkän äänimerkin kesto: 500 ms
+- Äänimerkkien aloitusten väli: 1000 ms
+- Signaalin kokonaiskesto: 5500 ms
+
+| Aika | Signaali |
+|---|---|
+| HH:59:55.000 | 100 ms |
+| HH:59:56.000 | 100 ms |
+| HH:59:57.000 | 100 ms |
+| HH:59:58.000 | 100 ms |
+| HH:59:59.000 | 100 ms |
+| HH+1:00:00.000 | 500 ms |
+
+Viimeisen pitkän äänimerkin alku määrittää täsmällisen tasatunnin.
+
+### 4. Äänisignaalin generointi
+
+Äänimerkkiä ei tarvitse toteuttaa ulkoisella äänitallenteella.
+
+Signaali generoidaan matemaattisesti siniaaltona.
+
+Suositeltu formaatti:
+
+- PCM
+- 48 000 Hz
+- 16-bit
+- Mono
+- Säädettävä amplitudi
+- Valinnainen erittäin lyhyt fade-in ja fade-out napsahdusten ehkäisemiseksi
+
+Koko 5,5 sekunnin signaali generoidaan etukäteen yhtenäiseksi audiopuskuriksi tai WAV-tiedostoksi.
+
+Näin yksittäisten äänimerkkien välinen ajoitus ei riipu Pythonin tai Linuxin prosessien ajoituksesta.
+
+### 5. Ohjelmistoarkkitehtuuri
+
+BBC Pips toteutetaan itsenäisenä Neiti Ajan moduulina.
+
+Alustava tiedostorakenne:
+
+- `pips.py` – aikamerkkipalvelu
+- `pips_generator.py` – signaalin generointi
+- `pips.wav` – generoitu oletussignaali
+- `pips.json` – konfiguraatio
+- `neitiaika-pips.service` – systemd-palvelu
+
+Palvelun tehtävät:
+
+- Seurata järjestelmän kellonaikaa.
+- Tarkistaa ajan synkronointi.
+- Laskea seuraavan aikamerkin ajankohta.
+- Valmistella audiotoisto etukäteen.
+- Toistaa signaali määritellystä audiolähdöstä.
+- Kompensoida audiolähdön latenssi.
+- Noudattaa hiljaisia tunteja.
+- Tarjota tilatiedot Neiti Ajan API:lle.
+- Kirjata toistot ja virhetilanteet lokiin.
+
+Palvelu käynnistyy automaattisesti Raspberry Pi:n käynnistyessä.
+
+### 6. Ajoitus ja tarkkuus
+
+Raspberry Pi:n järjestelmäaika synkronoidaan NTP:n avulla.
+
+Aikamerkin toisto aloitetaan viisi sekuntia ennen tasatuntia, huomioiden audiolähdön latenssi.
+
+Pelkkää cronia ei käytetä varsinaisen audiotoiston ajoittamiseen.
+
+Tarkkuuteen vaikuttavat:
+
+- NTP-synkronoinnin tarkkuus
+- Linuxin prosessien ajoitus
+- ALSA-puskurointi
+- Audiolaitteen käynnistysviive
+- Analogisen audiolähdön latenssi
+- Järjestelmän kuormitus
+
+Tarkemmassa toteutuksessa audiolaite avataan etukäteen ja pidetään valmiina toistoa varten.
+
+Alustavat tarkkuustavoitteet:
+
+- MVP: ±100 ms
+- Kalibroitu versio: ±20 ms
+- Jatkokehityksen tavoite: ±10 ms
+
+Nämä ovat kehitystavoitteita, eivät vielä mitattuja tuloksia.
+
+### 7. Latenssin kalibrointi
+
+Konfiguraatioon lisätään säädettävä latenssikompensaatio millisekunteina.
+
+Esimerkiksi:
+
+- Mitattu audioviive: 35 ms
+- Toisto aloitetaan 35 ms ennen laskennallista aloitushetkeä.
+
+Myöhemmin voidaan rakentaa mittausmenetelmä, jossa analogisen audiolähdön signaalia verrataan tarkkaan ulkoiseen aikareferenssiin, esimerkiksi GPS PPS -signaaliin.
+
+### 8. Konfiguraatio
+
+| Parametri | Oletusarvo |
+|---|---|
+| enabled | true |
+| profile | bbc |
+| frequency_hz | 1000 |
+| short_pip_ms | 100 |
+| long_pip_ms | 500 |
+| short_pip_count | 5 |
+| pip_interval_ms | 1000 |
+| interval_minutes | 60 |
+| volume_percent | 50 |
+| audio_device | Analog output |
+| sample_rate | 48000 |
+| latency_compensation_ms | 0 |
+| quiet_hours_enabled | false |
+| quiet_hours_start | 23:00 |
+| quiet_hours_end | 07:00 |
+| require_time_sync | true |
+| timezone | Europe/Helsinki |
+
+Kaikki keskeiset parametrit tehdään säädettäviksi.
+
+Aikamerkin ajoitus voidaan myöhemmin määritellä myös minuuttikohtaisesti tai valituille tasatunneille.
+
+### 9. Hiljaiset tunnit
+
+Mahdollisuus määritellä ajanjakso, jolloin automaattista aikamerkkiä ei toisteta.
+
+Mahdolliset toimintatilat:
+
+- Normaali äänenvoimakkuus
+- Alennettu yöäänenvoimakkuus
+- Täysin mykistetty
+- Manuaalinen ohitus Companionista
+
+Oletuksena hiljaiset tunnit eivät ole käytössä.
+
+### 10. REST API
+
+BBC Pips integroidaan Neiti Ajan olemassa olevaan tai suunniteltuun HTTP API:in.
+
+| Metodi | Endpoint | Toiminto |
+|---|---|---|
+| GET | /pips/status | Palvelun tila |
+| POST | /pips/enable | Aktivoi aikamerkki |
+| POST | /pips/disable | Poista käytöstä |
+| POST | /pips/toggle | Vaihda toimintatilaa |
+| POST | /pips/test | Toista testisignaali |
+| POST | /pips/stop | Keskeytä toisto |
+| GET | /pips/next | Seuraavan aikamerkin ajankohta |
+| GET | /pips/config | Nykyinen konfiguraatio |
+| PATCH | /pips/config | Päivitä konfiguraatio |
+| POST | /pips/volume | Säädä äänenvoimakkuutta |
+| POST | /pips/profile | Valitse aikamerkkiprofiili |
+
+Testisignaali ei muuta seuraavan automaattisen aikamerkin ajankohtaa.
+
+### 11. Companion-integraatio
+
+Stream Deckiin lisätään BBC Pips -toiminnot.
+
+Mahdolliset painikkeet:
+
+- PIPS ON/OFF
+- TEST PIPS
+- NEXT PIPS
+- VOLUME +
+- VOLUME −
+- QUIET HOURS
+- PROFILE
+- STOP
+
+Dynaaminen tilapalaute:
+
+- Aikamerkki aktiivinen
+- Aikamerkki pois käytöstä
+- Hiljaiset tunnit aktiivisena
+- Seuraavan aikamerkin ajankohta
+- NTP-synkronoinnin tila
+- Audiolaitteen virhetila
+
+### 12. Historialliset aikamerkkiprofiilit
+
+BBC Pips on ensimmäinen toteutettava aikamerkkiprofiili.
+
+Ohjelmisto suunnitellaan siten, ettei aikamerkin rakennetta kovakoodata.
+
+Myöhemmin voidaan lisätä muita profiileja:
+
+- BBC Greenwich Time Signal
+- Yleisradion aikamerkki
+- Historiallinen Neiti Aika
+- Muut kansainväliset aikamerkit
+- Käyttäjän määrittelemät aikamerkit
+- Kokeelliset ja generatiiviset aikamerkit
+
+Jokaisella profiililla voi olla oma taajuus, rytmi, äänen kesto, aaltomuoto ja ajoitus.
+
+Historiallisten profiilien tarkat määrittelyt selvitetään erikseen.
+
+### 13. Raspberry Pi – audiolähtöjen testaus
+
+Ensimmäisessä kehitysvaiheessa muodostetaan SSH-yhteys Raspberry Pi:hin.
+
+Tarkistetaan käytettävissä olevat audiolaitteet:
+
+`aplay -l`
+
+`aplay -L`
+
+Tarvittaessa aktivoidaan Raspberry Pi:n analoginen audiolähtö käyttöjärjestelmän config.txt-tiedostossa:
+
+`dtparam=audio=on`
+
+Audiolaitteisiin viitataan mahdollisuuksien mukaan pysyvillä ALSA-laitenimillä eikä muuttuvilla korttinumeroilla.
+
+Testataan:
+
+1. Analogisen audiolähdön toiminta.
+2. Voice HATin toiminta.
+3. Audiolähtöjen itsenäinen osoittaminen.
+4. Samanaikainen audiotoisto.
+5. BBC Pips -testisignaali.
+6. Automaattinen tasatuntitoisto.
+7. Audiolatenssi.
+8. Automaattinen käynnistyminen uudelleenkäynnistyksen jälkeen.
+
+### 14. Hyväksymiskriteerit
+
+- BBC Pips kuuluu automaattisesti kerran tunnissa.
+- Signaali koostuu viidestä lyhyestä ja yhdestä pitkästä äänimerkistä.
+- Viimeinen äänimerkki alkaa mahdollisimman tarkasti tasatunnilla.
+- Signaali kuuluu Raspberry Pi:n analogisesta audiolähdöstä.
+- Voice HATin puhetoiminto säilyy itsenäisenä.
+- Molemmat audiolähdöt voivat toimia samanaikaisesti.
+- Aikamerkki voidaan aktivoida ja poistaa käytöstä API:n kautta.
+- Äänenvoimakkuus on säädettävissä.
+- Palvelu palautuu automaattisesti uudelleenkäynnistyksestä.
+- Virheellinen tai synkronoimaton järjestelmäaika ei aiheuta virheellistä aikamerkkiä.
+- Samalle tasatunnille ei synny päällekkäisiä toistoja.
+
+### 15. Kehitysjärjestys
+
+**Phase 1 – Audio**
+- Analogisen audiolähdön aktivointi.
+- Audiolaitteiden tunnistus.
+- Samanaikaisen audiotoiston testaus.
+
+**Phase 2 – Signal**
+- BBC Pips -signaalin generointi.
+- Manuaalinen testitoisto.
+
+**Phase 3 – Timing**
+- NTP-tarkistus.
+- Automaattinen tasatuntitoisto.
+- Latenssikompensaatio.
+
+**Phase 4 – Integration**
+- REST API.
+- Companion-integraatio.
+- Konfiguraatio.
+- systemd-palvelu.
+
+**Phase 5 – Expansion**
+- Historialliset aikamerkkiprofiilit.
+- Hiljaiset tunnit.
+- Tarkkuusmittaukset.
+- Mahdollinen GPS PPS -aikareferenssi.
+
+### 16. Projektin nykytila
+
+- [x] BBC Pips -konsepti määritelty.
+- [x] Erillinen audiolähtö valittu.
+- [x] Signaalin rakenne määritelty.
+- [x] Alustava ohjelmistoarkkitehtuuri määritelty.
+- [ ] Analoginen audiolähtö testattu.
+- [ ] Signaali generoitu.
+- [ ] Manuaalinen toisto testattu.
+- [ ] Automaattinen tasatuntitoisto toteutettu.
+- [ ] Latenssi mitattu.
+- [ ] REST API toteutettu.
+- [ ] Companion-integraatio toteutettu.
+- [ ] Historialliset lisäprofiilit toteutettu.

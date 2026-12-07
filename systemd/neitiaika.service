@@ -1,0 +1,22 @@
+[Unit]
+Description=Neiti Aika - Voice HAT speaking clock
+After=sound.target time-set.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=neitiaika
+Group=neitiaika
+SupplementaryGroups=audio gpio plugdev
+WorkingDirectory=/home/neitiaika/neitiaika
+Environment=LANG=C.UTF-8
+Environment=LC_ALL=C.UTF-8
+ExecStart=/home/neitiaika/neitiaika/.venv-control/bin/python -u /home/neitiaika/neitiaika/neitiaika.py --button --streamdeck --volume 10 --voice noora-local --signal
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target
